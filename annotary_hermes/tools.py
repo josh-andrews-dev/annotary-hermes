@@ -24,7 +24,8 @@ from . import accounts, docs, enablement, paths, rules, server, state, webapp
 
 log = logging.getLogger("annotary_hermes")
 CARD = '::annotary{{doc="{doc}"}}'
-DOC_RE = re.compile(r"^[A-Za-z0-9._/~ -]{1,200}$")
+#: A Document id or any Name annotary_share can make (punctuation and non-ASCII letters too).
+DOC_RE = re.compile(r"^[^\x00-\x1f\x7f]{1,200}$")
 READ_MAX_CHARS = 200_000  # what one tool result may hand the model
 #: Labels of a Question asked with annotary_comment (annotary's `thread new --ask`: 2 to 6).
 ASK_MIN, ASK_MAX, ASK_LABEL_MAX = 2, 6, 80
