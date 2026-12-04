@@ -78,9 +78,11 @@ def settings() -> tuple[bool, str]:
 
 def doc_url(doc: str, public: str | None = None) -> str | None:
     """The Document's page in the Webapp at *public* (default: `webapp.public_url`), or None
-    when no public address is set."""
+    when no public address is set or, by default, when the Webapp is off or Hermes rejects it."""
     if public is None:
-        public = settings()[1]
+        on, public = settings()
+        if not on:
+            return None
     public = (public or "").rstrip("/")
     if not public:
         return None
