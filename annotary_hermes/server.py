@@ -337,11 +337,17 @@ def stop(root: Path | None = None) -> dict:
     pid = server_pid(root)
     if not pid or not _is_our_server(pid, root):
         return {"stopped": False, "reason": "not running"}
-    os.kill(pid, 15)
+    try:
+        os.kill(pid, 15)
+    except ProcessLookupError:  # it exited after the check above
+        pass
     for _ in range(50):
         if not _is_our_server(pid, root):
             break
         time.sleep(0.1)
+    else:  # still up: keep its pid and launch files, so a later stop still finds it
+        if _is_our_server(pid, root):
+            return {"stopped": False, "pid": pid, "reason": "still running 5 seconds after SIGTERM"}
     _pid_file(root).unlink(missing_ok=True)
     _launch_file(root).unlink(missing_ok=True)
     return {"stopped": True, "pid": pid}
