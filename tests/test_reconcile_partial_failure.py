@@ -25,3 +25,22 @@ def test_reconcile_partial_failure_must_not_orphan_members(hermes, monkeypatch):
     assert accounts.handle_of("alpha") == "alpha"
     remote = accounts._members(server.owner_token())
     assert "alpha-2" not in remote
+
+
+def test_reconcile_keeps_a_member_whose_token_could_not_be_written(hermes, monkeypatch):
+    make_profile(hermes, "alpha")
+    real_write = accounts._write_token
+    failed_once = {"done": False}
+
+    def flaky_write(pid, tok, root):
+        if pid == "alpha" and not failed_once["done"]:
+            failed_once["done"] = True
+            raise OSError("disk full")
+        return real_write(pid, tok, root)
+
+    monkeypatch.setattr(accounts, "_write_token", flaky_write)
+    with pytest.raises(OSError):
+        accounts.reconcile()
+    accounts.reconcile()
+    assert accounts.handle_of("alpha") == "alpha" and accounts.token_for("alpha")
+    assert "alpha-2" not in accounts._members(server.owner_token())

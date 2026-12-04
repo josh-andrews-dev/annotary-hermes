@@ -252,10 +252,10 @@ def _reconcile(root: Path | None, check_tokens: bool = False) -> dict:
                 except server.ServerError as e:  # the next pass tries again
                     note(pid, f"profile back, @{entry['handle']} not enabled yet: {e}")
                     continue
-                _write_token(pid, tok, root)
-                entry.pop("disabled", None)
+                entry.pop("disabled", None)  # before the token: a failed write must not hide the enable
                 entry.pop("disabled_at", None)
                 entry.pop("needs_enable", None)  # written by earlier versions of this plugin
+                _write_token(pid, tok, root)
                 note(pid, f"profile back, @{entry['handle']} enabled")
                 continue
             if entry is None:
@@ -265,9 +265,9 @@ def _reconcile(root: Path | None, check_tokens: bool = False) -> dict:
                     handle = f"{base}-{n}"
                     n += 1
                 tok = _add_member(owner_tok, handle, name, root)
-                _write_token(pid, tok, root)
-                taken.add(handle)
+                taken.add(handle)  # mapped before the token: a failed write must not orphan the Member
                 mapped[pid] = {"handle": handle, "name": name}
+                _write_token(pid, tok, root)
                 note(pid, f"added @{handle}")
                 continue
             if remote.get(entry["handle"], {}).get("name", entry.get("name")) != name:
