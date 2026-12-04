@@ -172,7 +172,7 @@ def _members(owner_tok: str) -> dict[str, dict]:
 
 
 def _add_member(owner_tok: str, handle: str, name: str, root: Path | None) -> str:
-    r = server.run_cli(owner_tok, ["member", "add", handle, "--name", name, "--json"], root=root)
+    r = server.run_cli(owner_tok, ["member", "add", f"--name={name}", "--json", "--", handle], root=root)
     if r.returncode != 0:
         raise server.ServerError(f"member add @{handle}: {r.stderr.strip()[-200:]}")
     return json.loads(r.stdout)["token"]
@@ -261,7 +261,7 @@ def _reconcile(root: Path | None, check_tokens: bool = False) -> dict:
                 note(pid, f"added @{handle}")
                 continue
             if remote.get(entry["handle"], {}).get("name", entry.get("name")) != name:
-                r = server.run_cli(owner_tok, ["member", "rename", entry["handle"], name], root=root)
+                r = server.run_cli(owner_tok, ["member", "rename", "--", entry["handle"], name], root=root)
                 if r.returncode == 0:
                     entry["name"] = name
                     note(pid, f"@{entry['handle']} display name -> {name}")
@@ -394,7 +394,7 @@ def _made_from(handle: str, want: str) -> bool:
 
 
 def _rename(tok: str, handle: str, name: str, root: Path | None) -> None:
-    r = server.run_cli(tok, ["member", "rename", handle, name], root=root)
+    r = server.run_cli(tok, ["member", "rename", "--", handle, name], root=root)
     if r.returncode != 0:
         raise server.ServerError(f"member rename @{handle}: {r.stderr.strip()[-200:]}")
 

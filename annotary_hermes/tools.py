@@ -77,7 +77,8 @@ def _prepare(c: Caller, root: Path | None = None) -> str:
 
 
 def _cli_json(tok: str, args: list[str], root: Path | None, **kw):
-    r = server.run_cli(tok, [*args, "--json"], root=root, **kw)
+    cut = args.index("--") if "--" in args else len(args)  # options go before `--`, values after it
+    r = server.run_cli(tok, [*args[:cut], "--json", *args[cut:]], root=root, **kw)
     if r.returncode != 0:
         raise ToolError((r.stderr.strip() or r.stdout.strip())[-600:] or f"annotary {args[0]} failed ({r.returncode})")
     out = r.stdout.strip()
@@ -270,7 +271,7 @@ def share(c: Caller, *, path: str = "", markdown: str = "", name: str = "", mess
                 out["note"] = f"{file.name} is already the Document {bound}: this pushed a new Version of it."
             return out
     try:
-        pushed = _cli_json(tok, ["push", file.name, "-m", message or "shared from Hermes"], root, cwd=file.parent)
+        pushed = _cli_json(tok, ["push", f"--message={message or 'shared from Hermes'}", "--", file.name], root, cwd=file.parent)
     except ToolError:
         if staging:
             shutil.rmtree(staging, ignore_errors=True)
@@ -488,7 +489,7 @@ def push_version(c: Caller, *, doc: str, path: str = "", markdown: str = "", mes
         file = _resolve_path(c, path)
     pushed_ok = False
     try:
-        r = server.run_cli(tok, ["push", file.name, "--doc", doc_id, "-m", message or "update", "--json"],
+        r = server.run_cli(tok, ["push", "--doc", doc_id, f"--message={message or 'update'}", "--json", "--", file.name],
                            root=root, cwd=file.parent)
         missing = _answers_missing(r)
         if missing is not None:
