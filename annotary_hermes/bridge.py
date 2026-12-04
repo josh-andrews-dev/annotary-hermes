@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import http.client
+import re
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -27,6 +28,7 @@ DROP = {"set-cookie", "connection", "keep-alive", "transfer-encoding", "content-
 #: above Annotary's embed image limit (700 KiB); Annotary splits pages over 384 KiB into parts.
 MAX_BYTES = 1_000_000
 METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"}
+_CONTROL = re.compile(r"[\x00-\x08\x0a-\x1f\x7f]")  # tab is a legal header value character
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -60,13 +62,19 @@ def shell(root: Path | None = None) -> str | None:
 
 def request(msg: dict, root: Path | None = None, timeout: float = 60) -> dict:
     """Answer one ``annotary-req`` as the ``annotary-res`` fields (status, headers, body, encoding)."""
+    bad = {"status": 400, "headers": {"content-type": "text/plain"}, "body": "bad bridge request"}
     method = str(msg.get("method") or "GET").upper()
     path = msg.get("path")
     if method not in METHODS or not isinstance(path, str) or not path.startswith("/") or path.startswith("//") \
             or any(c in path for c in "\r\n\\") or "://" in path:
-        return {"status": 400, "headers": {"content-type": "text/plain"}, "body": "bad bridge request"}
-    headers = {k.title(): str(v) for k, v in (msg.get("headers") or {}).items()
-               if isinstance(k, str) and k.lower() in FORWARD and isinstance(v, (str, int))}
+        return bad
+    given = msg.get("headers") or {}
+    if not isinstance(given, dict):
+        return bad
+    headers = {k.title(): str(v) for k, v in given.items()
+               if isinstance(k, str) and k.lower() in FORWARD and isinstance(v, (str, int)) and not isinstance(v, bool)}
+    if any(_CONTROL.search(v) for v in headers.values()):  # http.client raises on these
+        return bad
     headers["Authorization"] = f"Bearer {server.owner_token(root)}"
     headers["X-Annotary-Embed"] = "1"
     body = msg.get("body")
