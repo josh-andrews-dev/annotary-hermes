@@ -347,7 +347,7 @@ def stop(root: Path | None = None) -> dict:
         time.sleep(0.1)
     else:  # still up: keep its pid and launch files, so a later stop still finds it
         if _is_our_server(pid, root):
-            return {"stopped": False, "pid": pid, "reason": "still running 5 seconds after SIGTERM"}
+            return {"stopped": False, "pid": pid, "reason": "still running after 5 seconds"}
     _pid_file(root).unlink(missing_ok=True)
     _launch_file(root).unlink(missing_ok=True)
     return {"stopped": True, "pid": pid}
