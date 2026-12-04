@@ -252,10 +252,12 @@ def _reconcile(root: Path | None, check_tokens: bool = False) -> dict:
                 except server.ServerError as e:  # the next pass tries again
                     note(pid, f"profile back, @{entry['handle']} not enabled yet: {e}")
                     continue
-                entry.pop("disabled", None)  # before the token: a failed write must not hide the enable
+                # After the token: a failed write keeps it disabled, so the next pass enables it again
+                # (idempotent) and writes a new token over a revoked one still on disk.
+                _write_token(pid, tok, root)
+                entry.pop("disabled", None)
                 entry.pop("disabled_at", None)
                 entry.pop("needs_enable", None)  # written by earlier versions of this plugin
-                _write_token(pid, tok, root)
                 note(pid, f"profile back, @{entry['handle']} enabled")
                 continue
             if entry is None:
