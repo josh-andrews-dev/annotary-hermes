@@ -229,6 +229,7 @@ async def editor(body: dict):
 
 @router.get("/shell")
 async def shell():
+    await asyncio.to_thread(_owner)  # starts a stopped server, as every other route does
     html = await asyncio.to_thread(bridge.shell)
     if html is None:
         raise HTTPException(501, "this Annotary server has no embed mode yet")
