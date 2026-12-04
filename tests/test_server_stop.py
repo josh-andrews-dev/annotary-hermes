@@ -14,11 +14,13 @@ def test_server_stop_reports_false_when_process_ignores_sigterm(tmp_path, monkey
     data.mkdir(parents=True, exist_ok=True)
     proc = subprocess.Popen(
         [sys.executable, "-c",
-         "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(30)",
+         "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); print('ready', flush=True); "
+         "time.sleep(30)",
          "annotary", "serve", "--data-dir", str(data)],
-        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
     )
     try:
+        assert proc.stdout.readline().strip() == "ready"  # SIGTERM before the handler would kill it
         server._pid_file(root).write_text(str(proc.pid))
         server._launch_file(root).write_text(f"{proc.pid} minimal-env\n")
         monkeypatch.setattr(server.time, "sleep", lambda _s: None)
@@ -28,6 +30,7 @@ def test_server_stop_reports_false_when_process_ignores_sigterm(tmp_path, monkey
     finally:
         proc.kill()
         proc.wait(timeout=5)
+        proc.stdout.close()
 
 
 def test_server_stop_treats_a_process_gone_before_the_signal_as_stopped(tmp_path, monkeypatch):
