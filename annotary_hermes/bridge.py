@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import http.client
+import re
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -27,6 +28,7 @@ DROP = {"set-cookie", "connection", "keep-alive", "transfer-encoding", "content-
 #: above Annotary's embed image limit (700 KiB); Annotary splits pages over 384 KiB into parts.
 MAX_BYTES = 1_000_000
 METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"}
+_BAD_VALUE = re.compile(r"[^\t\x20-\x7e\x80-\xff]")  # a header value is tab, printable ASCII or Latin-1
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -60,13 +62,22 @@ def shell(root: Path | None = None) -> str | None:
 
 def request(msg: dict, root: Path | None = None, timeout: float = 60) -> dict:
     """Answer one ``annotary-req`` as the ``annotary-res`` fields (status, headers, body, encoding)."""
+    bad = {"status": 400, "headers": {"content-type": "text/plain"}, "body": "bad bridge request"}
     method = str(msg.get("method") or "GET").upper()
     path = msg.get("path")
     if method not in METHODS or not isinstance(path, str) or not path.startswith("/") or path.startswith("//") \
             or any(c in path for c in "\r\n\\") or "://" in path:
-        return {"status": 400, "headers": {"content-type": "text/plain"}, "body": "bad bridge request"}
-    headers = {k.title(): str(v) for k, v in (msg.get("headers") or {}).items()
-               if isinstance(k, str) and k.lower() in FORWARD and isinstance(v, (str, int))}
+        return bad
+    given = {} if msg.get("headers") is None else msg.get("headers")
+    if not isinstance(given, dict):
+        return bad
+    headers = {}
+    for k, v in given.items():
+        if not isinstance(k, str) or k.lower() not in FORWARD:
+            continue
+        if isinstance(v, bool) or not isinstance(v, (str, int)) or _BAD_VALUE.search(str(v)):
+            return bad  # http.client raises on control and non-Latin-1 characters
+        headers[k.title()] = str(v)
     headers["Authorization"] = f"Bearer {server.owner_token(root)}"
     headers["X-Annotary-Embed"] = "1"
     body = msg.get("body")

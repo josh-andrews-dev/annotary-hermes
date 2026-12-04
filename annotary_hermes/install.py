@@ -108,7 +108,10 @@ def install_binary(root: Path | None = None, cache_dir: Path | None = None) -> d
     if cache_dir is None and os.environ.get(DOWNLOAD_CACHE_ENV):
         cache_dir = Path(os.environ[DOWNLOAD_CACHE_ENV]).expanduser()
     t0 = time.time()
-    with tempfile.TemporaryDirectory(prefix="annotary-dl-") as tmp:
+    dest = bin_path(root)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    # Staged beside the binary: os.replace cannot cross filesystems (a tmpfs /tmp, for one).
+    with tempfile.TemporaryDirectory(prefix=".annotary-dl-", dir=dest.parent) as tmp:
         tmp_path = Path(tmp)
         tgz = tmp_path / asset
         cached = cache_dir / asset if cache_dir else None
@@ -137,8 +140,6 @@ def install_binary(root: Path | None = None, cache_dir: Path | None = None) -> d
             with open(out, "wb") as f:
                 shutil.copyfileobj(src, f)
         os.chmod(out, 0o755)
-        dest = bin_path(root)
-        dest.parent.mkdir(parents=True, exist_ok=True)
         os.replace(out, dest)
         (bin_dir(root) / "SHA256").write_text(sha + "\n")
     return {**installed(root), "installed": True, "seconds": round(time.time() - t0, 2)}

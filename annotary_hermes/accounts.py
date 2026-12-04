@@ -172,7 +172,7 @@ def _members(owner_tok: str) -> dict[str, dict]:
 
 
 def _add_member(owner_tok: str, handle: str, name: str, root: Path | None) -> str:
-    r = server.run_cli(owner_tok, ["member", "add", handle, "--name", name, "--json"], root=root)
+    r = server.run_cli(owner_tok, ["member", "add", f"--name={name}", "--json", "--", handle], root=root)
     if r.returncode != 0:
         raise server.ServerError(f"member add @{handle}: {r.stderr.strip()[-200:]}")
     return json.loads(r.stdout)["token"]
@@ -214,7 +214,17 @@ def _reconcile(root: Path | None, check_tokens: bool = False) -> dict:
     def note(pid: str, what: str) -> None:
         report[pid] = f"{report[pid]}; {what}" if pid in report else what
 
+    failed: list[Exception] = []
+
     def work(st: dict) -> None:
+        # The Members already added, disabled or renamed on the server are written to state even
+        # when a later profile fails: a retry that missed them would orphan them and add @handle-2.
+        try:
+            steps(st)
+        except Exception as e:  # noqa: BLE001 — raised again once the state is written
+            failed.append(e)
+
+    def steps(st: dict) -> None:
         mapped: dict = st["members"]
         # Renames first: a mapped profile that is gone but named in a live profile's previous_names.
         for old in [k for k in mapped if k not in profiles]:
@@ -242,6 +252,8 @@ def _reconcile(root: Path | None, check_tokens: bool = False) -> dict:
                 except server.ServerError as e:  # the next pass tries again
                     note(pid, f"profile back, @{entry['handle']} not enabled yet: {e}")
                     continue
+                # After the token: a failed write keeps it disabled, so the next pass enables it again
+                # (idempotent) and writes a new token over a revoked one still on disk.
                 _write_token(pid, tok, root)
                 entry.pop("disabled", None)
                 entry.pop("disabled_at", None)
@@ -255,13 +267,13 @@ def _reconcile(root: Path | None, check_tokens: bool = False) -> dict:
                     handle = f"{base}-{n}"
                     n += 1
                 tok = _add_member(owner_tok, handle, name, root)
-                _write_token(pid, tok, root)
-                taken.add(handle)
+                taken.add(handle)  # mapped before the token: a failed write must not orphan the Member
                 mapped[pid] = {"handle": handle, "name": name}
+                _write_token(pid, tok, root)
                 note(pid, f"added @{handle}")
                 continue
             if remote.get(entry["handle"], {}).get("name", entry.get("name")) != name:
-                r = server.run_cli(owner_tok, ["member", "rename", entry["handle"], name], root=root)
+                r = server.run_cli(owner_tok, ["member", "rename", "--", entry["handle"], name], root=root)
                 if r.returncode == 0:
                     entry["name"] = name
                     note(pid, f"@{entry['handle']} display name -> {name}")
@@ -282,6 +294,8 @@ def _reconcile(root: Path | None, check_tokens: bool = False) -> dict:
         st["reconciled_at"] = time.time()
 
     state.update(work, root)
+    if failed:
+        raise failed[0]
     from . import avatars  # avatars imports this module
     for pid, what in avatars.sync(root).items():
         note(pid, what)
@@ -394,7 +408,7 @@ def _made_from(handle: str, want: str) -> bool:
 
 
 def _rename(tok: str, handle: str, name: str, root: Path | None) -> None:
-    r = server.run_cli(tok, ["member", "rename", handle, name], root=root)
+    r = server.run_cli(tok, ["member", "rename", "--", handle, name], root=root)
     if r.returncode != 0:
         raise server.ServerError(f"member rename @{handle}: {r.stderr.strip()[-200:]}")
 

@@ -67,6 +67,15 @@ def _cli(args: list[str], stdin: str | None = None) -> dict:
         return {}
 
 
+def _api(tok: str, method: str, path: str) -> dict:
+    """server.api as an HTTP answer: 404 for a missing Document, 502 for any other server failure
+    (never the server's own 401/403, which the page would read as Hermes's sign-in failing)."""
+    try:
+        return server.api(tok, method, path)
+    except server.ServerError as e:
+        raise HTTPException(404 if getattr(e, "status", None) == 404 else 502, str(e)[:300]) from None
+
+
 def _raw(path: str) -> tuple[int, str, bytes]:
     req = urllib.request.Request(paths.server_url() + path, headers={"Authorization": f"Bearer {_owner()}"})
     try:
@@ -124,7 +133,7 @@ def _current_action(d: dict) -> dict | None:
 
 def _docs() -> dict:
     tok = _owner()
-    rows = server.api(tok, "GET", "/api/v1/docs").get("docs", [])
+    rows = _api(tok, "GET", "/api/v1/docs").get("docs", [])
     st = state.load()
     return {"docs": [{"id": d["id"], "name": d["name"], "title": d.get("title") or d["name"], "version": d["version"],
                       "open": d.get("open_threads", 0), "updated": d.get("updated_at"),
@@ -139,8 +148,8 @@ async def docs():
 
 def _doc(doc: str) -> dict:
     tok = _owner()
-    head = server.api(tok, "GET", f"/api/v1/docs/{doc}")
-    threads = server.api(tok, "GET", f"/api/v1/docs/{doc}/threads").get("threads", [])
+    head = _api(tok, "GET", f"/api/v1/docs/{doc}")
+    threads = _api(tok, "GET", f"/api/v1/docs/{doc}/threads").get("threads", [])
     code, _, html = _raw(f"/api/v1/docs/{doc}/versions/{head['version']}/html")
     action = head.get("action") or {}
     return {
@@ -159,7 +168,7 @@ def _doc(doc: str) -> dict:
 def _questions(tok: str, doc: str) -> dict:
     """The Document's Questions, trimmed to what the cards show read-only (answering is the embedded
     page's): only when it has one, so a Document without Questions answers as before."""
-    rows = server.api(tok, "GET", f"/api/v1/docs/{doc}/questions").get("questions") or []
+    rows = _api(tok, "GET", f"/api/v1/docs/{doc}/questions").get("questions") or []
     if not rows:
         return {}
     return {"questions": [{"key": q.get("key"), "options": [" ".join(filter(None, (o.get("id"), o.get("label")))) for o in q.get("options") or []],
@@ -229,6 +238,7 @@ async def editor(body: dict):
 
 @router.get("/shell")
 async def shell():
+    await asyncio.to_thread(_owner)  # starts a stopped server, as every other route does
     html = await asyncio.to_thread(bridge.shell)
     if html is None:
         raise HTTPException(501, "this Annotary server has no embed mode yet")

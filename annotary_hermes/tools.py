@@ -24,7 +24,8 @@ from . import accounts, docs, enablement, paths, rules, server, state, webapp
 
 log = logging.getLogger("annotary_hermes")
 CARD = '::annotary{{doc="{doc}"}}'
-DOC_RE = re.compile(r"^[A-Za-z0-9._/~ -]{1,200}$")
+#: A Document id or any Name annotary_share can make (punctuation and non-ASCII letters too).
+DOC_RE = re.compile(r"^[^\x00-\x1f\x7f]{1,200}$")
 READ_MAX_CHARS = 200_000  # what one tool result may hand the model
 #: Labels of a Question asked with annotary_comment (annotary's `thread new --ask`: 2 to 6).
 ASK_MIN, ASK_MAX, ASK_LABEL_MAX = 2, 6, 80
@@ -77,7 +78,8 @@ def _prepare(c: Caller, root: Path | None = None) -> str:
 
 
 def _cli_json(tok: str, args: list[str], root: Path | None, **kw):
-    r = server.run_cli(tok, [*args, "--json"], root=root, **kw)
+    cut = args.index("--") if "--" in args else len(args)  # options go before `--`, values after it
+    r = server.run_cli(tok, [*args[:cut], "--json", *args[cut:]], root=root, **kw)
     if r.returncode != 0:
         raise ToolError((r.stderr.strip() or r.stdout.strip())[-600:] or f"annotary {args[0]} failed ({r.returncode})")
     out = r.stdout.strip()
@@ -270,7 +272,7 @@ def share(c: Caller, *, path: str = "", markdown: str = "", name: str = "", mess
                 out["note"] = f"{file.name} is already the Document {bound}: this pushed a new Version of it."
             return out
     try:
-        pushed = _cli_json(tok, ["push", file.name, "-m", message or "shared from Hermes"], root, cwd=file.parent)
+        pushed = _cli_json(tok, ["push", f"--message={message or 'shared from Hermes'}", "--", file.name], root, cwd=file.parent)
     except ToolError:
         if staging:
             shutil.rmtree(staging, ignore_errors=True)
@@ -482,19 +484,29 @@ def push_version(c: Caller, *, doc: str, path: str = "", markdown: str = "", mes
         known = Path(entry["path"]) if entry.get("path") else None
         if not known or _sidecar_doc(known) not in (None, doc_id):
             known = _doc_share_file(c, doc_id, head.get("name") or doc_id, root)
+        before = known.read_bytes() if known.is_file() else None
         file = _write(known, markdown)
     else:
         file = _resolve_path(c, path)
-    r = server.run_cli(tok, ["push", file.name, "--doc", doc_id, "-m", message or "update", "--json"],
-                       root=root, cwd=file.parent)
-    missing = _answers_missing(r)
-    if missing is not None:
-        return {"refused": True, "doc": doc_id, "rows": missing, "reason": (
-            "The person answered Questions in Annotary, and this content drops their answers from the decisions "
-            "table. Put each row of `rows` in (text is the row as it must read; row is its line), or start "
-            "from annotary_read's text, which has them, then push again.")}
-    if r.returncode != 0:
-        raise ToolError((r.stderr.strip() or r.stdout.strip())[-600:] or f"annotary push failed ({r.returncode})")
+    pushed_ok = False
+    try:
+        r = server.run_cli(tok, ["push", "--doc", doc_id, f"--message={message or 'update'}", "--json", "--", file.name],
+                           root=root, cwd=file.parent)
+        missing = _answers_missing(r)
+        if missing is not None:
+            return {"refused": True, "doc": doc_id, "rows": missing, "reason": (
+                "The person answered Questions in Annotary, and this content drops their answers from the "
+                "decisions table. Put each row of `rows` in (text is the row as it must read; row is its line), "
+                "or start from annotary_read's text, which has them, then push again.")}
+        if r.returncode != 0:
+            raise ToolError((r.stderr.strip() or r.stdout.strip())[-600:] or f"annotary push failed ({r.returncode})")
+        pushed_ok = True
+    finally:
+        if markdown and not pushed_ok:  # the file may be the person's own: a failed push leaves it as it was
+            if before is None:
+                file.unlink(missing_ok=True)
+            else:
+                file.write_bytes(before)
     pushed = json.loads(r.stdout)
     if c.session_key:
         def work(st: dict) -> None:
