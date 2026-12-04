@@ -214,7 +214,17 @@ def _reconcile(root: Path | None, check_tokens: bool = False) -> dict:
     def note(pid: str, what: str) -> None:
         report[pid] = f"{report[pid]}; {what}" if pid in report else what
 
+    failed: list[Exception] = []
+
     def work(st: dict) -> None:
+        # The Members already added, disabled or renamed on the server are written to state even
+        # when a later profile fails: a retry that missed them would orphan them and add @handle-2.
+        try:
+            steps(st)
+        except Exception as e:  # noqa: BLE001 — raised again once the state is written
+            failed.append(e)
+
+    def steps(st: dict) -> None:
         mapped: dict = st["members"]
         # Renames first: a mapped profile that is gone but named in a live profile's previous_names.
         for old in [k for k in mapped if k not in profiles]:
@@ -282,6 +292,8 @@ def _reconcile(root: Path | None, check_tokens: bool = False) -> dict:
         st["reconciled_at"] = time.time()
 
     state.update(work, root)
+    if failed:
+        raise failed[0]
     from . import avatars  # avatars imports this module
     for pid, what in avatars.sync(root).items():
         note(pid, what)
