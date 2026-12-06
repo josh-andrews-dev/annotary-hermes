@@ -225,9 +225,11 @@ On a VPS, in Docker or on Hermes Cloud, where Desktop's Web Access switch cannot
 Webapp on in `config.yaml` (`webapp.enabled`, `webapp.public_url`, a sign-in provider);
 `hermes annotary doctor` prints the exact block.
 
-With `webapp.public_url` set, each share returns a full link to the Document,
-`<public_url>/?annotary=<id>`. The page opens that Document once it loads, also after a sign-in
-(Hermes Cloud's, or the Webapp's own), which keeps the address's query. Without `public_url` there is no web link, and the agent says so.
+Each share returns a web link to the Document, `<public_url>/?annotary=<id>`, only when the
+Webapp is on (`webapp.enabled: true`, with a host and port Hermes accepts) and
+`webapp.public_url` is set. Otherwise, there is no web link and the agent says so. The page opens
+that Document once it loads, including after signing in through Hermes Cloud or the Webapp itself
+(both preserve the query string).
 
 A sign-in link signs in only the tab that opened it, because Hermes keeps the grant in that tab's
 `sessionStorage`. So on a Webapp with only sign-in links, an Annotary link opened in a new tab lands

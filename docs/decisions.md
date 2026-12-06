@@ -507,3 +507,10 @@ The same three guards as annotary's, so one rule reads the same in every Annotar
 - **The always-loaded ratchet rises from 8,127 to 8,361 bytes,** the size of the template's new
   `copy` gate line in `.agents/rules/standard.md`; rejected trimming `AGENTS.md` to fit because
   its rules are all still live.
+
+## 2026-12-03: a refused push leaves the source file as it was
+
+- **`annotary_push_version(markdown=…)` backs up the file it writes and restores it (or removes a
+  file it created) when the push is refused or fails**, because that file may be the person's own.
+  Rejected staging the draft under another name, because the Sidecar (`<name>.annotary`) binds the
+  file by its name.
