@@ -12,7 +12,7 @@
 
 ## Surfaces
 
-<!-- For a feat, fix or perf title (the `surfaces` check): one line each, "changed", "not affected: why" or "follows: why", and follows only for a design answer from the maintainer, an outside contributor's pull request, or an urgent fix. The list: docs/surfaces.md. Example:
+<!-- For a feat, fix or perf title (the `surfaces` check): one line each, "changed", "not affected: why" or "follows: why", and follows only for a design answer from the maintainer, an outside contributor's pull request, or an urgent fix to a live server. The list: docs/surfaces.md. Example:
 - Web: not affected: no page change
 - Hermes page: changed
 - App: not affected: the app has no plugin
@@ -22,10 +22,10 @@
 
 ## Copy
 
-<!-- How the user-facing text this change adds or changes was written (the copy pass's record), or "None: <why>". The required `copy` check fails until this section has text, and on None when the change adds lines to a product-text path (README.md, CONTRIBUTING.md, SECURITY.md, docs/ other than decisions.md, plans/ and archive/, release notes). -->
+<!-- For major user flows, brand, or public copy (README.md, CONTRIBUTING.md, SECURITY.md, public docs, release notes), record how the user-facing text was written (the copy pass's record). Optional for routine strings (the `copy` check is advisory). -->
 
 <!-- If a number in perf/size-report.json grew, add a line "Size growth: why" (the `size` check). -->
 
 ## Lessons
 
-<!-- What this change taught that the repo should keep, or "None". The required `lessons` check fails until this section has text. -->
+<!-- Include what this change taught that the repo should keep, or omit if none (the `lessons` check is advisory). -->

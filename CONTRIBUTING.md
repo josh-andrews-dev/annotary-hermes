@@ -30,7 +30,7 @@ The pre-commit and pre-push hooks scan for secrets with
 - A `feat`, `fix` or `perf` pull request has a `## Surfaces` section: one line each for Web, Hermes
   page, App, CLI and Agents, saying `changed`, `not affected: <why>` or `follows: <why>`. As an
   outside contributor you cannot change annotary's pages or the iPhone and iPad app, so write
-  `follows: outside contributor` for those; the maintainer carries the change there.
+  `follows: outside contributor pull request` for those; the maintainer carries the change there.
   [`docs/surfaces.md`](docs/surfaces.md) has the list to walk.
 - **Sizes.** `make test` counts what the plugin sends for a fixed set of Documents and compares
   it with `perf/size-report.json`. If your change moves a number, run `make size-report` and commit
