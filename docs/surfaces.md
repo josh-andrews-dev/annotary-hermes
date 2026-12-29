@@ -52,15 +52,16 @@ the app's in its own repo. A surface may say `follows:` only in three cases:
 
 1. it needs a design answer from the maintainer;
 2. the pull request is an outside contributor's, who cannot reach the other surfaces;
-3. it is an urgent fix to a live server, which ships first and is followed the same day.
+3. it is an urgent fix to a live server that ships first, with the other surfaces updated the same
+   day.
 
 ## The `## Surfaces` section
 
-A pull request titled `feat`, `fix` or `perf` needs it; other titles skip the check. One line per
-surface, each `changed`, `not affected:` with why, or `follows:` with one of the three reasons
-(for example, `follows: design answer from the maintainer`,
+Pull requests titled `feat`, `fix`, or `perf` require this section; other titles skip the check.
+Include one line per surface, marked `changed`, `not affected:` with a reason, or `follows:` with
+one of the three allowed reasons (for example, `follows: design answer from the maintainer`,
 `follows: outside contributor pull request`, or `follows: urgent fix to a live server`). The five
-names are the same in every Annotary repo:
+surface names are the same across every Annotary repo:
 
 - **Web**: annotary's own web pages, which the Hermes page embeds.
 - **Hermes page**: this plugin, on every Hermes surface in the list above.
