@@ -8,7 +8,8 @@ to it arrives through a standard upgrade. The repo's own rules are in `AGENTS.md
 - The `Makefile` is the command surface; never type a raw build or test line from memory. Its
   targets: `make build`, `make test`, `make lint`; `make help` lists them all.
 - The project's own recipes go in `project.mk`. Never edit `Makefile`, `scripts/standard/` or
-  this file; they change only through a standard upgrade.
+  this file; they change only through a standard upgrade. If the project uses Ruff, include
+  `scripts/standard` in `extend-exclude` under `[tool.ruff]` to keep project fixes out of it.
 - `make lint` fails while `.agents/standard.yml` records a version behind the latest
   repo-standard tag: the upgrade comes first, in its own pull request, before other changes.
   The template repo is private, so where it cannot be read (a contributor's clone, the hosted
@@ -19,14 +20,12 @@ to it arrives through a standard upgrade. The repo's own rules are in `AGENTS.md
 A pull request merges when:
 - `make lint test` passes;
 - the `ci` check has passed on the pull request;
-- the pull request body has a `## Lessons` section with what the change taught that the repo
-  should keep, or `None`; the required `lessons` check fails until it does, and editing the body
-  runs it again;
-- the pull request body has a `## Copy` section saying how the user-facing text it adds or
-  changes was written, or `None`; the required `copy` check fails until it does, and on `None`
-  when the change adds lines to a product-text path;
+- include a `## Lessons` section when the change taught something worth keeping (optional; the
+  `lessons` check is advisory);
+- include a `## Copy` section for major user flows, brand, or public copy (optional for routine
+  strings; the `copy` check is advisory);
 - a `feat`, `fix` or `perf` pull request's `## Surfaces` section has a line for each surface; the
-  required `surfaces` check fails until it does;
+  `surfaces` check fails until it does;
 
 A change touching only docs or agent instructions, made after your last local checks passed, may
 rely on the `ci` check's lint instead of running `make lint` again.
@@ -88,6 +87,13 @@ lines; a deliberate exception goes in the repo's exceptions file with a reason.
 
 - Adding, renaming or removing anything that runs (service, LaunchAgent, systemd unit, runner,
   public hostname, scheduled job) updates the maintainer's monitoring in the same change.
+- For a new, renamed, changed or retired public service, update the owner's inventory and
+  reviewed weekly external HTTPS coverage in the same change, or justify an exclusion in
+  the inventory. Remove obsolete targets. Keep the startup smoke check and installed checks.
+  Use the maintainer's procedure for leased on-demand offsite verification.
+  Inventory gaps alert for review and never authorize contact. Probe only reviewed public
+  targets. No internal targets, scans or arbitrary URLs. Keep credentials and customer data
+  off the probe. No network changes, automated remediation or new scheduler.
 
 ## Tracker
 

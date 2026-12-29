@@ -9,6 +9,12 @@ Also follow `.agents/rules/standard.md`, the standard rules for this repo.
 
 Tracker: this repo's GitHub Issues.
 
+## Public repository
+
+Because this is a public repo, never include private hostnames, networks, paths, private repos,
+profiles, emails, or personal details in commits, files, PRs, issues, comments, or release notes;
+use "a Linux host" or "a Mac" in evidence.
+
 ## Project rules
 
 The plugin gives Hermes Agent a private Annotary: a loopback `annotary serve` per Hermes install,
